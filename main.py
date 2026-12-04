@@ -20,19 +20,16 @@ from handlers import (
     set_check_in,
     set_nights,
     confirm_booking,
+    cancel_booking_callback,
 )
 
 
 def main() -> None:
-    # Updater token orqali Telegram API bilan ulanadi va yangilanishlarni (updates) qabul qiladi.
     updater = Updater(settings.TOKEN)
-    # Dispatcher kelgan xabarlarni kerakli handlerlarga taqsimlaydi.
     dispatcher = updater.dispatcher
 
-    # /start buyrug'i uchun alohida handler.
     dispatcher.add_handler(CommandHandler("start", start))
 
-    # 1-oqim: Ro'yxatdan o'tish (ism-familiya -> rasm -> telefon raqam).
     register_conv = ConversationHandler(
         entry_points=[
             MessageHandler(
@@ -42,7 +39,10 @@ def main() -> None:
         ],
         states={
             RegisterStates.FULL_NAME: [
-                MessageHandler(Filters.text & ~Filters.command, set_full_name)
+                MessageHandler(
+                    Filters.text & ~Filters.text("Bekor qilish") & ~Filters.command,
+                    set_full_name,
+                )
             ],
             RegisterStates.PHOTO: [
                 MessageHandler(Filters.photo, set_photo),
@@ -56,7 +56,9 @@ def main() -> None:
             ],
             RegisterStates.PHONE: [
                 MessageHandler(
-                    (Filters.contact | Filters.text) & ~Filters.command,
+                    (Filters.contact | Filters.text)
+                    & ~Filters.text("Bekor qilish")
+                    & ~Filters.command,
                     set_phone,
                 )
             ],
@@ -70,7 +72,6 @@ def main() -> None:
         allow_reentry=True,
     )
 
-    # 2-oqim: Mehmonxona bron qilish (xona turi -> sana -> kechalar -> tasdiqlash).
     booking_conv = ConversationHandler(
         entry_points=[
             MessageHandler(
@@ -80,18 +81,30 @@ def main() -> None:
         ],
         states={
             BookingStates.ROOM_TYPE: [
-                MessageHandler(Filters.text & ~Filters.command, set_room_type)
+                MessageHandler(
+                    Filters.text & ~Filters.text("Bekor qilish") & ~Filters.command,
+                    set_room_type,
+                )
             ],
             BookingStates.CHECK_IN: [
-                MessageHandler(Filters.text & ~Filters.command, set_check_in)
+                MessageHandler(
+                    Filters.text & ~Filters.text("Bekor qilish") & ~Filters.command,
+                    set_check_in,
+                )
             ],
             BookingStates.NIGHTS: [
-                MessageHandler(Filters.text & ~Filters.command, set_nights)
+                MessageHandler(
+                    Filters.text & ~Filters.text("Bekor qilish") & ~Filters.command,
+                    set_nights,
+                )
             ],
             BookingStates.CONFIRM: [
                 CallbackQueryHandler(
                     confirm_booking, pattern="^booking:confirm$"
-                )
+                ),
+                CallbackQueryHandler(
+                    cancel_booking_callback, pattern="^booking:cancel$"
+                ),
             ],
         },
         fallbacks=[
@@ -103,11 +116,9 @@ def main() -> None:
         allow_reentry=True,
     )
 
-    # Ikkala suhbat oqimini dispatcherga ulaymiz.
     dispatcher.add_handler(register_conv)
     dispatcher.add_handler(booking_conv)
 
-    # Botni polling rejimida ishga tushiramiz va to'xtatilguncha (Ctrl+C) kutamiz.
     updater.start_polling()
     updater.idle()
 

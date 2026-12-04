@@ -193,7 +193,12 @@ def set_nights(update: Update, context: CallbackContext) -> int:
         photo=context.user_data["photo_file_id"],
         caption=summary,
         reply_markup=InlineKeyboardMarkup(
-            [[InlineKeyboardButton("Tasdiqlash", callback_data="booking:confirm")]]
+            [
+                [
+                    InlineKeyboardButton("Tasdiqlash", callback_data="booking:confirm"),
+                    InlineKeyboardButton("Bekor qilish", callback_data="booking:cancel"),
+                ]
+            ]
         ),
     )
     return BookingStates.CONFIRM
@@ -209,6 +214,21 @@ def confirm_booking(update: Update, context: CallbackContext) -> int:
     )
     query.message.reply_text(
         "Yana xona bron qilishingiz mumkin:",
+        reply_markup=BOOKING_MENU_KEYBOARD,
+    )
+    return ConversationHandler.END
+
+
+def cancel_booking_callback(update: Update, context: CallbackContext) -> int:
+    query = update.callback_query
+    query.answer()
+
+    context.user_data.pop("booking", None)
+    query.edit_message_caption(
+        caption=f"{query.message.caption}\n\nHolat: Bron bekor qilindi."
+    )
+    query.message.reply_text(
+        "Asosiy menyu:",
         reply_markup=BOOKING_MENU_KEYBOARD,
     )
     return ConversationHandler.END
